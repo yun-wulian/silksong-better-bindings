@@ -2,7 +2,7 @@
   <PropertyGroup>
     <AssemblyName>BetterBindings</AssemblyName>
     <RootNamespace>BetterBindings</RootNamespace>
-    <Version>0.3.2</Version>
+    <Version>0.3.3</Version>
   </PropertyGroup>
 
   <ItemGroup>

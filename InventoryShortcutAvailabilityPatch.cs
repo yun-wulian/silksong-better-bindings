@@ -35,6 +35,12 @@ internal static class InventoryShortcutAvailabilityPatch
         }
 
         InventoryPane pane = paneList.GetPane(requestedPane);
-        return pane != null && pane.IsAvailable;
+        if (pane == null || !pane.IsAvailable)
+        {
+            return false;
+        }
+
+        InventoryPaneList.SetNextOpen(pane.name);
+        return true;
     }
 }

@@ -23,6 +23,11 @@ the game's native dash-stab state directly instead of emulating Dash+Attack.
 Bindings are stored in BepInEx's generated Better Bindings configuration file
 and are reapplied after the game reloads or remaps its input actions.
 
+Direct inventory-page shortcuts validate that their target pane is unlocked and
+set that pane as the next inventory view before opening. Locked targets do
+nothing instead of falling through to another pane, and the general Inventory
+shortcut no longer reuses the last-opened pane.
+
 ## Public shortcut API
 
 Other BepInEx plugins can reference `BetterBindings.dll`, declare a dependency
