@@ -472,6 +472,7 @@ internal static class ShowKeyboardMappingsPatch
 
     private static void Postfix()
     {
+        BetterBindingsApi.NotifyLanguageChanged();
         KeyboardMenuInjector.RefreshActiveMenu();
     }
 }

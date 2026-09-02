@@ -71,8 +71,7 @@ internal static class MenuLocalizer
     {
         get
         {
-            GameManager gameManager = GameManager.instance;
-            return gameManager != null ? gameManager.gameSettings.gameLanguage : SupportedLanguages.EN;
+            return (SupportedLanguages)(int)Language.CurrentLanguage();
         }
     }
 

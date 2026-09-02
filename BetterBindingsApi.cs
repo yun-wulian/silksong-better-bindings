@@ -2,7 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
-using GlobalEnums;
+using TeamCherry.Localization;
 
 namespace BetterBindings;
 
@@ -13,6 +13,10 @@ public static class BetterBindingsApi
     private static readonly Dictionary<string, ShortcutRegistration> Registered = new(StringComparer.Ordinal);
 
     private static BindingStore? bindingStore;
+
+    public static string CurrentLanguageCode => Language.CurrentLanguage().ToString();
+
+    public static event Action<string>? LanguageChanged;
 
     public static ShortcutRegistration RegisterShortcut(
         string ownerId,
@@ -31,7 +35,7 @@ public static class BetterBindingsApi
         return RegisterShortcut(
             ownerId,
             shortcutId,
-            () => ResolveLocalizedName(names, shortcutId),
+            () => ResolveLocalizedText(names, shortcutId),
             onPressed,
             canInvoke,
             order);
@@ -85,6 +89,29 @@ public static class BetterBindingsApi
             .ToArray();
     }
 
+    public static string ResolveLocalizedText(
+        IReadOnlyDictionary<string, string> localizedTexts,
+        string fallback)
+    {
+        if (localizedTexts == null)
+        {
+            throw new ArgumentNullException(nameof(localizedTexts));
+        }
+
+        string language = CurrentLanguageCode;
+        if (localizedTexts.TryGetValue(language, out string value) && !string.IsNullOrWhiteSpace(value))
+        {
+            return value;
+        }
+
+        if (localizedTexts.TryGetValue("EN", out value) && !string.IsNullOrWhiteSpace(value))
+        {
+            return value;
+        }
+
+        return localizedTexts.Values.FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? fallback;
+    }
+
     internal static void Initialize(BindingStore store)
     {
         bindingStore = store;
@@ -105,23 +132,21 @@ public static class BetterBindingsApi
         }
     }
 
-    private static string ResolveLocalizedName(
-        IReadOnlyDictionary<string, string> localizedNames,
-        string fallback)
+    internal static void NotifyLanguageChanged()
     {
-        GameManager gameManager = GameManager.instance;
-        string language = (gameManager != null ? gameManager.gameSettings.gameLanguage : SupportedLanguages.EN).ToString();
-        if (localizedNames.TryGetValue(language, out string value) && !string.IsNullOrWhiteSpace(value))
+        string languageCode = CurrentLanguageCode;
+        Delegate[] handlers = LanguageChanged?.GetInvocationList() ?? Array.Empty<Delegate>();
+        foreach (Delegate handler in handlers)
         {
-            return value;
+            try
+            {
+                ((Action<string>)handler)(languageCode);
+            }
+            catch (Exception exception)
+            {
+                Plugin.Log.LogError($"LanguageChanged subscriber failed: {exception}");
+            }
         }
-
-        if (localizedNames.TryGetValue("EN", out value) && !string.IsNullOrWhiteSpace(value))
-        {
-            return value;
-        }
-
-        return localizedNames.Values.FirstOrDefault(name => !string.IsNullOrWhiteSpace(name)) ?? fallback;
     }
 
     private static void ValidateId(string value, string parameterName)

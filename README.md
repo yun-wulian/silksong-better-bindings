@@ -48,6 +48,13 @@ The shortcut is added to the Advanced menu, follows the current game language,
 persists its binding, and invokes the callback on the key's pressed edge. Dispose
 the returned `ShortcutRegistration` when the owning plugin is unloaded.
 
+The localization source is the game's live `Language.CurrentLanguage()` value.
+API consumers can also use `BetterBindingsApi.CurrentLanguageCode`, call
+`ResolveLocalizedText(...)`, or subscribe to `BetterBindingsApi.LanguageChanged`
+for their own UI. Dictionary keys use the game's language codes such as `EN`,
+`ZH`, `ZH_TW`, `JA`, and `KO`; missing entries fall back to `EN` and then the
+explicit fallback string.
+
 ## Build and install
 
 Set `SILKSONG_GAME_ROOT` to a Hollow Knight: Silksong installation containing
