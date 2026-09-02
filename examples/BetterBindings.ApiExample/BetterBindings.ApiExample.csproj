@@ -10,16 +10,8 @@
       <HintPath>..\..\bin\Release\netstandard2.1\BetterBindings.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="BepInEx.Core">
-      <HintPath>$(BepInExCoreDir)BepInEx.Core.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="BepInEx.Unity.Common">
-      <HintPath>$(BepInExCoreDir)BepInEx.Unity.Common.dll</HintPath>
-      <Private>false</Private>
-    </Reference>
-    <Reference Include="BepInEx.Unity.Mono">
-      <HintPath>$(BepInExCoreDir)BepInEx.Unity.Mono.dll</HintPath>
+    <Reference Include="BepInEx">
+      <HintPath>$(BepInExCoreDir)BepInEx.dll</HintPath>
       <Private>false</Private>
     </Reference>
     <Reference Include="Assembly-CSharp">

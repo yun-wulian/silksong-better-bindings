@@ -67,7 +67,7 @@ Better Bindings.
 ## Build and install
 
 Set `SILKSONG_GAME_ROOT` to a Hollow Knight: Silksong installation containing
-BepInEx 6, then build from the repository root:
+BepInEx 5.4.23.4, then build from the repository root:
 
 ```powershell
 $env:SILKSONG_GAME_ROOT = 'C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong'

@@ -1,7 +1,6 @@
 using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
-using BepInEx.Unity.Mono;
 using HarmonyLib;
 
 namespace BetterBindings;
@@ -11,7 +10,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string PluginGuid = "modcraft.silksong.better-bindings";
     public const string PluginName = "Better Bindings";
-    public const string PluginVersion = "0.4.0";
+    public const string PluginVersion = "0.4.1";
 
     internal static Plugin Instance { get; private set; } = null!;
 
