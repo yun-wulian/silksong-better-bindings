@@ -1,0 +1,63 @@
+# Better Bindings
+
+Better Bindings extends Silksong's native keyboard binding menu without
+replacing `Assembly-CSharp.dll` or editing Unity asset bundles.
+
+## Keyboard menu
+
+- The left keycap is the game's original binding.
+- The right keycap is the additional binding managed by this mod.
+- An unbound additional slot displays `...`.
+- Select or left-click the additional slot to capture a key.
+- Press Escape while capturing to cancel.
+- Press Backspace while capturing, or right-click the slot, to clear it.
+- Numpad keys use distinct `KP` labels.
+
+## Advanced bindings
+
+The localized `Advanced` button switches the native keyboard menu to additional
+shortcuts. The initial set includes directional attacks, up/down skill,
+down+dash, up+heal, and a dedicated sprint-attack shortcut. Sprint attack enters
+the game's native dash-stab state directly instead of emulating Dash+Attack.
+
+Bindings are stored in BepInEx's generated Better Bindings configuration file
+and are reapplied after the game reloads or remaps its input actions.
+
+## Public shortcut API
+
+Other BepInEx plugins can reference `BetterBindings.dll`, declare a dependency
+on `modcraft.silksong.better-bindings`, and register an independently bindable
+callback:
+
+```csharp
+registration = BetterBindingsApi.RegisterShortcut(
+    "example.mod",
+    "show-status",
+    new Dictionary<string, string>
+    {
+        ["EN"] = "Show Status",
+        ["ZH"] = "显示状态",
+        ["ZH_TW"] = "顯示狀態",
+    },
+    ShowStatus,
+    canInvoke: () => GameManager.instance.GameState == GameState.PLAYING,
+    order: 100);
+```
+
+The shortcut is added to the Advanced menu, follows the current game language,
+persists its binding, and invokes the callback on the key's pressed edge. Dispose
+the returned `ShortcutRegistration` when the owning plugin is unloaded.
+
+## Build and install
+
+Set `SILKSONG_GAME_ROOT` to a Hollow Knight: Silksong installation containing
+BepInEx 6, then build from the repository root:
+
+```powershell
+$env:SILKSONG_GAME_ROOT = 'C:\Program Files (x86)\Steam\steamapps\common\Hollow Knight Silksong'
+dotnet build .\BetterBindings.csproj -c Release
+```
+
+The successful build copies `BetterBindings.dll` to `BepInEx\plugins`. Pass
+`-p:DeployMod=false` to build without installing it. The API consumer example is
+under `examples/BetterBindings.ApiExample`.
