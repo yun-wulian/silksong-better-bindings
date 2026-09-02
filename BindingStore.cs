@@ -132,23 +132,15 @@ public readonly struct BindingSpec
 internal sealed class ComboDefinition
 {
     internal ComboDefinition(string id, string label, params HeroActionButton[] actions)
-        : this(id, label, false, actions)
-    {
-    }
-
-    internal ComboDefinition(string id, string label, bool isSpecialMove, params HeroActionButton[] actions)
     {
         Id = id;
         Label = label;
-        IsSpecialMove = isSpecialMove;
         Actions = actions;
     }
 
     internal string Id { get; }
 
     internal string Label { get; }
-
-    internal bool IsSpecialMove { get; }
 
     internal IReadOnlyList<HeroActionButton> Actions { get; }
 }
@@ -185,7 +177,6 @@ internal sealed class BindingStore
         new("RightAttack", "Right + Attack", HeroActionButton.RIGHT, HeroActionButton.ATTACK),
         new("UpSkill", "Up + Skill", HeroActionButton.UP, HeroActionButton.QUICK_CAST),
         new("DownSkill", "Down + Skill", HeroActionButton.DOWN, HeroActionButton.QUICK_CAST),
-        new("SprintAttack", "Sprint Attack", true),
         new("DownDash", "Down + Dash", HeroActionButton.DOWN, HeroActionButton.DASH),
         new("UpHeal", "Up + Heal", HeroActionButton.UP, HeroActionButton.CAST),
     };
@@ -209,14 +200,6 @@ internal sealed class BindingStore
     internal BindingStore(ConfigFile config)
     {
         this.config = config;
-        ConfigDefinition legacyDashAttackDefinition = new("Combination Shortcuts", "DashAttack");
-        ConfigEntry<string> legacyDashAttack = config.Bind(
-            legacyDashAttackDefinition,
-            string.Empty,
-            new ConfigDescription("Migrated by Better Bindings 0.3.0."));
-        string migratedSprintAttack = legacyDashAttack.Value;
-        config.Remove(legacyDashAttackDefinition);
-
         foreach (HeroActionButton action in SecondaryActions)
         {
             ConfigEntry<string> entry = config.Bind(
@@ -231,9 +214,9 @@ internal sealed class BindingStore
         foreach (ComboDefinition combo in ComboDefinitions)
         {
             ConfigEntry<string> entry = config.Bind(
-                combo.IsSpecialMove ? "Special Move Shortcuts" : "Combination Shortcuts",
+                "Combination Shortcuts",
                 combo.Id,
-                combo.Id == "SprintAttack" ? migratedSprintAttack : string.Empty,
+                string.Empty,
                 $"Single key that triggers {combo.Label}.");
             entry.SettingChanged += OnBindingChanged;
             comboEntries[combo.Id] = entry;
@@ -308,6 +291,37 @@ internal sealed class BindingStore
         externalEntries.Add(registration.StorageKey, entry);
     }
 
+    internal bool TryMigrateExternalBinding(
+        ShortcutRegistration registration,
+        string legacySection,
+        string legacyKey)
+    {
+        if (!externalEntries.TryGetValue(registration.StorageKey, out ConfigEntry<string> destination))
+        {
+            return false;
+        }
+
+        ConfigDefinition legacyDefinition = new(legacySection, legacyKey);
+        ConfigEntry<string> legacyEntry = config.Bind(
+            legacyDefinition,
+            string.Empty,
+            new ConfigDescription("Legacy binding migrated through the Better Bindings API."));
+        string legacyValue = legacyEntry.Value;
+        config.Remove(legacyDefinition);
+
+        BindingSpec spec = BindingSpec.None;
+        bool migrated = string.IsNullOrWhiteSpace(destination.Value) &&
+                        BindingSpec.TryParse(legacyValue, out spec) &&
+                        !spec.IsNone;
+        if (migrated)
+        {
+            destination.Value = spec.Serialize();
+        }
+
+        config.Save();
+        return migrated;
+    }
+
     internal void ClearSecondaryIfSame(HeroActionButton action, BindingSource binding)
     {
         if (BindingSpec.TryFromBinding(binding, out BindingSpec primary) &&
@@ -366,11 +380,6 @@ internal sealed class BindingStore
 
         foreach (ComboDefinition combo in ComboDefinitions)
         {
-            if (combo.IsSpecialMove)
-            {
-                continue;
-            }
-
             BindingSpec spec = GetCombo(combo.Id);
             if (spec.IsNone)
             {

@@ -40,24 +40,6 @@ internal static class MenuLocalizer
 
     internal static string GetAdvancedBindingLabel(ComboDefinition definition)
     {
-        if (definition.IsSpecialMove)
-        {
-            return CurrentLanguage switch
-            {
-                SupportedLanguages.FR => "Attaque sprintée",
-                SupportedLanguages.DE => "Sprintangriff",
-                SupportedLanguages.ZH => "冲刺攻击",
-                SupportedLanguages.ZH_TW => "衝刺攻擊",
-                SupportedLanguages.ES => "Ataque de esprint",
-                SupportedLanguages.KO => "질주 공격",
-                SupportedLanguages.JA => "ダッシュ攻撃",
-                SupportedLanguages.IT => "Attacco in corsa",
-                SupportedLanguages.PT => "Ataque em corrida",
-                SupportedLanguages.RU => "Атака в рывке",
-                _ => "Sprint Attack",
-            };
-        }
-
         List<string> labels = new(definition.Actions.Count);
         foreach (HeroActionButton actionButton in definition.Actions)
         {

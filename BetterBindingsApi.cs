@@ -112,6 +112,28 @@ public static class BetterBindingsApi
         return localizedTexts.Values.FirstOrDefault(text => !string.IsNullOrWhiteSpace(text)) ?? fallback;
     }
 
+    public static bool TryMigrateBinding(
+        ShortcutRegistration registration,
+        string legacySection,
+        string legacyKey)
+    {
+        if (registration == null)
+        {
+            throw new ArgumentNullException(nameof(registration));
+        }
+        if (string.IsNullOrWhiteSpace(legacySection))
+        {
+            throw new ArgumentException("A legacy configuration section is required.", nameof(legacySection));
+        }
+        if (string.IsNullOrWhiteSpace(legacyKey))
+        {
+            throw new ArgumentException("A legacy configuration key is required.", nameof(legacyKey));
+        }
+
+        return bindingStore != null &&
+               bindingStore.TryMigrateExternalBinding(registration, legacySection, legacyKey);
+    }
+
     internal static void Initialize(BindingStore store)
     {
         bindingStore = store;

@@ -17,8 +17,8 @@ replacing `Assembly-CSharp.dll` or editing Unity asset bundles.
 
 The localized `Advanced` button switches the native keyboard menu to additional
 shortcuts. The initial set includes directional attacks, up/down skill,
-down+dash, up+heal, and a dedicated sprint-attack shortcut. Sprint attack enters
-the game's native dash-stab state directly instead of emulating Dash+Attack.
+down+dash, and up+heal. Game-specific independent actions are registered by
+their owning mods through the public shortcut API.
 
 Bindings are stored in BepInEx's generated Better Bindings configuration file
 and are reapplied after the game reloads or remaps its input actions.
@@ -59,6 +59,10 @@ API consumers can also use `BetterBindingsApi.CurrentLanguageCode`, call
 for their own UI. Dictionary keys use the game's language codes such as `EN`,
 `ZH`, `ZH_TW`, `JA`, and `KO`; missing entries fall back to `EN` and then the
 explicit fallback string.
+
+`TryMigrateBinding(...)` lets a mod move a previously stored binding into its
+new API-owned shortcut without keeping game-specific migration code inside
+Better Bindings.
 
 ## Build and install
 

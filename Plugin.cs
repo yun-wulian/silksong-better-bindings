@@ -11,7 +11,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string PluginGuid = "modcraft.silksong.better-bindings";
     public const string PluginName = "Better Bindings";
-    public const string PluginVersion = "0.3.3";
+    public const string PluginVersion = "0.4.0";
 
     internal static Plugin Instance { get; private set; } = null!;
 
@@ -42,7 +42,6 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void Update()
     {
-        SpecialMoveRuntime.Update();
         ExternalShortcutRuntime.Update();
     }
 
