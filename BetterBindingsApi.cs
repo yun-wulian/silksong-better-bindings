@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text.RegularExpressions;
+using GlobalEnums;
 using TeamCherry.Localization;
 
 namespace BetterBindings;
@@ -49,6 +50,98 @@ public static class BetterBindingsApi
         Func<bool>? canInvoke = null,
         int order = 0)
     {
+        return RegisterShortcutCore(
+            ownerId,
+            shortcutId,
+            displayNameProvider,
+            onPressed,
+            canInvoke,
+            order,
+            baseShortcut: null,
+            Array.Empty<HeroActionButton>());
+    }
+
+    public static ShortcutRegistration RegisterShortcutCombination(
+        string ownerId,
+        string shortcutId,
+        ShortcutRegistration baseShortcut,
+        IReadOnlyList<HeroActionButton> modifiers,
+        IReadOnlyDictionary<string, string> localizedNames,
+        Action onPressed,
+        Func<bool>? canInvoke = null,
+        int order = 0)
+    {
+        if (localizedNames == null || localizedNames.Count == 0)
+        {
+            throw new ArgumentException("At least one localized shortcut name is required.", nameof(localizedNames));
+        }
+
+        Dictionary<string, string> names = new(localizedNames, StringComparer.OrdinalIgnoreCase);
+        return RegisterShortcutCombination(
+            ownerId,
+            shortcutId,
+            baseShortcut,
+            modifiers,
+            () => ResolveLocalizedText(names, shortcutId),
+            onPressed,
+            canInvoke,
+            order);
+    }
+
+    public static ShortcutRegistration RegisterShortcutCombination(
+        string ownerId,
+        string shortcutId,
+        ShortcutRegistration baseShortcut,
+        IReadOnlyList<HeroActionButton> modifiers,
+        Func<string> displayNameProvider,
+        Action onPressed,
+        Func<bool>? canInvoke = null,
+        int order = 0)
+    {
+        if (baseShortcut == null)
+        {
+            throw new ArgumentNullException(nameof(baseShortcut));
+        }
+        if (!Registered.TryGetValue(baseShortcut.StorageKey, out ShortcutRegistration currentBase) ||
+            !ReferenceEquals(currentBase, baseShortcut))
+        {
+            throw new InvalidOperationException("The base shortcut must still be registered.");
+        }
+        if (modifiers == null || modifiers.Count == 0)
+        {
+            throw new ArgumentException("At least one modifier action is required.", nameof(modifiers));
+        }
+
+        HashSet<HeroActionButton> uniqueModifiers = new();
+        foreach (HeroActionButton modifier in modifiers)
+        {
+            if (!uniqueModifiers.Add(modifier))
+            {
+                throw new ArgumentException("Modifier actions must be unique.", nameof(modifiers));
+            }
+        }
+
+        return RegisterShortcutCore(
+            ownerId,
+            shortcutId,
+            displayNameProvider,
+            onPressed,
+            canInvoke,
+            order,
+            baseShortcut,
+            modifiers.ToArray());
+    }
+
+    private static ShortcutRegistration RegisterShortcutCore(
+        string ownerId,
+        string shortcutId,
+        Func<string> displayNameProvider,
+        Action onPressed,
+        Func<bool>? canInvoke,
+        int order,
+        ShortcutRegistration? baseShortcut,
+        IReadOnlyList<HeroActionButton> modifiers)
+    {
         ValidateId(ownerId, nameof(ownerId));
         ValidateId(shortcutId, nameof(shortcutId));
         if (displayNameProvider == null)
@@ -73,7 +166,9 @@ public static class BetterBindingsApi
             displayNameProvider,
             onPressed,
             canInvoke,
-            order);
+            order,
+            baseShortcut,
+            modifiers);
         Registered.Add(storageKey, registration);
         bindingStore?.RegisterExternal(registration);
         KeyboardMenuInjector.RebuildActiveAdvancedMenu();
@@ -193,7 +288,9 @@ public sealed class ShortcutRegistration : IDisposable
         Func<string> displayNameProvider,
         Action onPressed,
         Func<bool>? canInvoke,
-        int order)
+        int order,
+        ShortcutRegistration? baseShortcut,
+        IReadOnlyList<HeroActionButton> modifiers)
     {
         OwnerId = ownerId;
         ShortcutId = shortcutId;
@@ -202,6 +299,8 @@ public sealed class ShortcutRegistration : IDisposable
         OnPressed = onPressed;
         CanInvoke = canInvoke;
         Order = order;
+        BaseShortcut = baseShortcut;
+        Modifiers = modifiers;
     }
 
     public string OwnerId { get; }
@@ -229,6 +328,10 @@ public sealed class ShortcutRegistration : IDisposable
 
     internal int Order { get; }
 
+    internal ShortcutRegistration? BaseShortcut { get; }
+
+    internal IReadOnlyList<HeroActionButton> Modifiers { get; }
+
     internal string GetDisplayName()
     {
         try
@@ -248,6 +351,12 @@ internal static class ExternalShortcutRuntime
 {
     private static readonly Dictionary<string, bool> WasPressed = new(StringComparer.Ordinal);
 
+    private static readonly HashSet<string> PressedThisFrame = new(StringComparer.Ordinal);
+
+    private static readonly Dictionary<string, ShortcutRegistration> SelectedCombinationByBase = new(StringComparer.Ordinal);
+
+    private static readonly HashSet<string> TriggeredCombinations = new(StringComparer.Ordinal);
+
     internal static void Update()
     {
         if (BindingCapture.IsListening)
@@ -255,13 +364,55 @@ internal static class ExternalShortcutRuntime
             return;
         }
 
-        foreach (ShortcutRegistration registration in BetterBindingsApi.GetRegistrations())
+        IReadOnlyList<ShortcutRegistration> registrations = BetterBindingsApi.GetRegistrations();
+        PressedThisFrame.Clear();
+        SelectedCombinationByBase.Clear();
+        TriggeredCombinations.Clear();
+
+        foreach (ShortcutRegistration registration in registrations)
         {
             BindingSpec binding = Plugin.Instance.Bindings.GetExternal(registration.StorageKey);
             bool isPressed = !binding.IsNone && binding.IsPressed();
             bool wasPressed = WasPressed.TryGetValue(registration.StorageKey, out bool previous) && previous;
             WasPressed[registration.StorageKey] = isPressed;
-            if (!isPressed || wasPressed)
+            if (isPressed && !wasPressed)
+            {
+                PressedThisFrame.Add(registration.StorageKey);
+            }
+        }
+
+        InputHandler inputHandler = ManagerSingleton<InputHandler>.Instance;
+        if (inputHandler != null && inputHandler.inputActions != null)
+        {
+            foreach (ShortcutRegistration registration in registrations)
+            {
+                ShortcutRegistration? baseShortcut = registration.BaseShortcut;
+                if (baseShortcut == null ||
+                    !PressedThisFrame.Contains(baseShortcut.StorageKey) ||
+                    !AreModifiersPressed(inputHandler, registration.Modifiers))
+                {
+                    continue;
+                }
+
+                if (!SelectedCombinationByBase.TryGetValue(baseShortcut.StorageKey, out ShortcutRegistration selected) ||
+                    registration.Modifiers.Count > selected.Modifiers.Count)
+                {
+                    SelectedCombinationByBase[baseShortcut.StorageKey] = registration;
+                }
+            }
+        }
+
+        foreach (ShortcutRegistration registration in SelectedCombinationByBase.Values)
+        {
+            TriggeredCombinations.Add(registration.StorageKey);
+        }
+
+        foreach (ShortcutRegistration registration in registrations)
+        {
+            bool directPress = PressedThisFrame.Contains(registration.StorageKey);
+            bool chordPress = TriggeredCombinations.Contains(registration.StorageKey);
+            bool consumedByCombination = SelectedCombinationByBase.ContainsKey(registration.StorageKey);
+            if (!chordPress && (!directPress || consumedByCombination))
             {
                 continue;
             }
@@ -278,6 +429,22 @@ internal static class ExternalShortcutRuntime
                 Plugin.Log.LogError($"Shortcut callback '{registration.StorageKey}' failed: {exception}");
             }
         }
+    }
+
+    private static bool AreModifiersPressed(
+        InputHandler inputHandler,
+        IReadOnlyList<HeroActionButton> modifiers)
+    {
+        foreach (HeroActionButton modifier in modifiers)
+        {
+            InControl.PlayerAction action = inputHandler.ActionButtonToPlayerAction(modifier);
+            if (action == null || !action.IsPressed)
+            {
+                return false;
+            }
+        }
+
+        return true;
     }
 
     internal static void Remove(string storageKey)

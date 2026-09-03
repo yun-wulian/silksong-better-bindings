@@ -64,6 +64,12 @@ explicit fallback string.
 new API-owned shortcut without keeping game-specific migration code inside
 Better Bindings.
 
+`RegisterShortcutCombination(...)` creates a shortcut derived from another
+registered shortcut plus one or more native hero actions. A combination fires
+either from its own optional single-key binding or when its modifier actions are
+held as the base shortcut is pressed. A matched combination consumes that press,
+so the base shortcut does not fire at the same time.
+
 ## Build and install
 
 Set `SILKSONG_GAME_ROOT` to a Hollow Knight: Silksong installation containing
