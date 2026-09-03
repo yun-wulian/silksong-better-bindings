@@ -9,9 +9,16 @@ replacing `Assembly-CSharp.dll` or editing Unity asset bundles.
 - The right keycap is the additional binding managed by this mod.
 - An unbound additional slot displays `...`.
 - Select or left-click the additional slot to capture a key.
+- While capturing, the target keycap turns orange and shows the game's localized
+  `Press a key` message.
 - Press Escape while capturing to cancel.
 - Press Backspace while capturing, or right-click the slot, to clear it.
 - Numpad keys use distinct `KP` labels.
+
+Ability unlocks and other in-game action prompts use the same keyboard labels.
+When an action has an active additional binding, keyboard prompts display
+`primary / additional` in a wide keycap. Controller prompts keep their native
+button icons.
 
 ## Advanced bindings
 

@@ -38,6 +38,9 @@ internal static class MenuLocalizer
         _ => "Standard",
     };
 
+    internal static string WaitingForInputLabel =>
+        Language.Get("KEYBOARD_PRESSKEY", "MainMenu");
+
     internal static string GetAdvancedBindingLabel(ComboDefinition definition)
     {
         List<string> labels = new(definition.Actions.Count);

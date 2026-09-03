@@ -1,3 +1,4 @@
+using System;
 using GlobalEnums;
 using HarmonyLib;
 using InControl;
@@ -12,32 +13,92 @@ internal static class KeyboardBindingSkinPatch
         PlayerAction action,
         ref ButtonSkin __result)
     {
-        if (action is null || __result is null)
+        InGameBindingVisual.ApplyPrimaryKeyboardSkin(__instance, action, __result);
+    }
+}
+
+[HarmonyPatch(
+    typeof(UIButtonSkins),
+    nameof(UIButtonSkins.GetButtonSkinFor),
+    new Type[] { typeof(PlayerAction) })]
+internal static class InGameActionBindingSkinPatch
+{
+    private static void Postfix(
+        UIButtonSkins __instance,
+        PlayerAction action,
+        ref ButtonSkin __result)
+    {
+        InGameBindingVisual.ApplyActionPromptSkin(__instance, action, __result);
+    }
+}
+
+internal static class InGameBindingVisual
+{
+    internal static void ApplyPrimaryKeyboardSkin(
+        UIButtonSkins skins,
+        PlayerAction action,
+        ButtonSkin result)
+    {
+        if (result == null ||
+            !TryGetPrimaryBinding(action, out BindingSpec primary))
         {
             return;
         }
 
-        foreach (BindingSource binding in action.Bindings)
+        CopySkin(BindingVisual.GetSkin(skins, primary), result);
+    }
+
+    internal static void ApplyActionPromptSkin(
+        UIButtonSkins skins,
+        PlayerAction action,
+        ButtonSkin result)
+    {
+        if (result == null || result.skinType == ButtonSkinType.CONTROLLER)
         {
-            if (binding is MouseBindingSource)
-            {
-                return;
-            }
-
-            if (binding is not KeyBindingSource keyBinding || keyBinding.Control.IncludeCount != 1)
-            {
-                continue;
-            }
-
-            if (NumpadLabels.TryGet(keyBinding.Control.GetInclude(0), out string label))
-            {
-                __result.sprite = __instance.squareKey;
-                __result.symbol = label;
-                __result.skinType = ButtonSkinType.SQUARE;
-            }
-
             return;
         }
+
+        if (!TryGetPrimaryBinding(action, out BindingSpec primary))
+        {
+            return;
+        }
+
+        ButtonSkin primarySkin = BindingVisual.GetSkin(skins, primary);
+        CopySkin(primarySkin, result);
+
+        if (!Plugin.Instance.Bindings.TryGetSecondary(action, out BindingSpec secondary) ||
+            secondary.SameAs(primary))
+        {
+            return;
+        }
+
+        ButtonSkin secondarySkin = BindingVisual.GetSkin(skins, secondary);
+        string primaryLabel = BindingVisual.GetCompactLabel(primary, primarySkin);
+        string secondaryLabel = BindingVisual.GetCompactLabel(secondary, secondarySkin);
+        result.sprite = skins.rectangleKey != null ? skins.rectangleKey : skins.blankKey;
+        result.symbol = $"{primaryLabel} / {secondaryLabel}";
+        result.skinType = ButtonSkinType.WIDE;
+    }
+
+    private static bool TryGetPrimaryBinding(PlayerAction action, out BindingSpec spec)
+    {
+        InputHandler inputHandler = ManagerSingleton<InputHandler>.Instance;
+        if (inputHandler == null || action == null)
+        {
+            spec = BindingSpec.None;
+            return false;
+        }
+
+        return BindingSpec.TryFromKeyOrMouseBinding(
+            inputHandler.GetKeyBindingForAction(action),
+            out spec);
+    }
+
+    private static void CopySkin(ButtonSkin source, ButtonSkin destination)
+    {
+        destination.sprite = source.sprite;
+        destination.symbol = source.symbol;
+        destination.skinType = source.skinType;
     }
 }
 

@@ -1,3 +1,4 @@
+using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
 
@@ -18,6 +19,8 @@ public sealed class ComboBindingRow : MenuSelectable, ISubmitHandler, IPointerCl
     private Text bindingText = null!;
 
     private Text actionText = null!;
+
+    private Color idleBindingColor;
 
     private bool initialized;
 
@@ -73,6 +76,7 @@ public sealed class ComboBindingRow : MenuSelectable, ISubmitHandler, IPointerCl
         actionText = actionLabel;
         bindingImage = image;
         bindingText = text;
+        idleBindingColor = image.color;
         initialized = true;
         HookUpAudioPlayer();
         HookUpEventTrigger();
@@ -134,6 +138,7 @@ public sealed class ComboBindingRow : MenuSelectable, ISubmitHandler, IPointerCl
     public void SetListening(bool value)
     {
         listening = value;
+        bindingImage.color = value ? BindingVisual.ListeningColor : idleBindingColor;
         Refresh();
     }
 

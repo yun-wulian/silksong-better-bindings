@@ -15,6 +15,8 @@ public sealed class SecondaryBindingSlot : Selectable, ISubmitHandler, IPointerC
 
     private HeroActionButton actionButton;
 
+    private ColorBlock idleColors;
+
     private bool initialized;
 
     private bool listening;
@@ -43,6 +45,7 @@ public sealed class SecondaryBindingSlot : Selectable, ISubmitHandler, IPointerC
             colorMultiplier = 1f,
             fadeDuration = 0.08f,
         };
+        idleColors = colors;
 
         Refresh();
     }
@@ -99,6 +102,7 @@ public sealed class SecondaryBindingSlot : Selectable, ISubmitHandler, IPointerC
     public void SetListening(bool value)
     {
         listening = value;
+        colors = value ? BindingVisual.GetListeningColors(idleColors) : idleColors;
         Refresh();
     }
 

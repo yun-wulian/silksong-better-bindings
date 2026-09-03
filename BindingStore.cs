@@ -127,6 +127,26 @@ public readonly struct BindingSpec
         spec = None;
         return false;
     }
+
+    internal static bool TryFromKeyOrMouseBinding(
+        InputHandler.KeyOrMouseBinding binding,
+        out BindingSpec spec)
+    {
+        if (binding.Key != Key.None)
+        {
+            spec = new BindingSpec(BindingKind.Key, binding.Key, Mouse.None);
+            return true;
+        }
+
+        if (binding.Mouse != Mouse.None)
+        {
+            spec = new BindingSpec(BindingKind.Mouse, Key.None, binding.Mouse);
+            return true;
+        }
+
+        spec = None;
+        return false;
+    }
 }
 
 internal sealed class ComboDefinition
@@ -233,6 +253,25 @@ internal sealed class BindingStore
                BindingSpec.TryParse(entry.Value, out BindingSpec spec)
             ? spec
             : BindingSpec.None;
+    }
+
+    internal bool TryGetSecondary(PlayerAction action, out BindingSpec spec)
+    {
+        InputHandler inputHandler = ManagerSingleton<InputHandler>.Instance;
+        if (inputHandler != null)
+        {
+            foreach (HeroActionButton actionButton in SecondaryActions)
+            {
+                if (ReferenceEquals(inputHandler.ActionButtonToPlayerAction(actionButton), action))
+                {
+                    spec = GetSecondary(actionButton);
+                    return !spec.IsNone;
+                }
+            }
+        }
+
+        spec = BindingSpec.None;
+        return false;
     }
 
     internal BindingSpec GetCombo(string id)
