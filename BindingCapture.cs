@@ -65,6 +65,16 @@ internal static class BindingCapture
         Finish(null);
     }
 
+    internal static void Clear(IBindingCaptureTarget expectedTarget)
+    {
+        if (!ReferenceEquals(target, expectedTarget))
+        {
+            return;
+        }
+
+        Finish(BindingSpec.None);
+    }
+
     private static bool OnBindingFound(PlayerAction action, BindingSource binding)
     {
         if (!BindingSpec.TryFromBinding(binding, out BindingSpec spec))
@@ -74,7 +84,7 @@ internal static class BindingCapture
 
         if (spec.Kind == BindingKind.Key && spec.Key == Key.Escape)
         {
-            Finish(null);
+            Finish(BindingSpec.None);
             return false;
         }
 

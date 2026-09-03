@@ -77,6 +77,16 @@ public readonly struct BindingSpec
         };
     }
 
+    internal BindingSource CreateStandardBindingSource()
+    {
+        return Kind switch
+        {
+            BindingKind.Key => new KeyBindingSource(Key),
+            BindingKind.Mouse => new MouseBindingSource(Mouse),
+            _ => throw new InvalidOperationException("Cannot create a binding source for an empty binding."),
+        };
+    }
+
     internal static bool TryParse(string? value, out BindingSpec spec)
     {
         spec = None;
@@ -294,7 +304,7 @@ internal sealed class BindingStore
     {
         if (secondaryEntries.TryGetValue(action, out ConfigEntry<string> entry))
         {
-            entry.Value = spec.Serialize();
+            SetBindingWithSwap(entry, spec);
         }
     }
 
@@ -302,7 +312,7 @@ internal sealed class BindingStore
     {
         if (comboEntries.TryGetValue(id, out ConfigEntry<string> entry))
         {
-            entry.Value = spec.Serialize();
+            SetBindingWithSwap(entry, spec);
         }
     }
 
@@ -310,7 +320,161 @@ internal sealed class BindingStore
     {
         if (externalEntries.TryGetValue(storageKey, out ConfigEntry<string> entry))
         {
-            entry.Value = spec.Serialize();
+            SetBindingWithSwap(entry, spec);
+        }
+    }
+
+    private void SetBindingWithSwap(ConfigEntry<string> target, BindingSpec newBinding)
+    {
+        BindingSpec oldBinding = BindingSpec.TryParse(target.Value, out BindingSpec parsed)
+            ? parsed
+            : BindingSpec.None;
+        if (oldBinding.SameAs(newBinding))
+        {
+            return;
+        }
+
+        List<PrimaryBindingConflict> primaryConflicts = new();
+        List<ConfigEntry<string>> managedConflicts = new();
+        if (!newBinding.IsNone)
+        {
+            FindPrimaryConflicts(newBinding, primaryConflicts);
+            FindManagedConflicts(target, newBinding, managedConflicts);
+        }
+
+        suppressChangeEvents = true;
+        try
+        {
+            RemoveActiveBindings();
+            target.Value = newBinding.Serialize();
+
+            bool oldBindingPlaced = false;
+            foreach (PrimaryBindingConflict conflict in primaryConflicts)
+            {
+                HardRemoveBinding.Invoke(
+                    conflict.Action,
+                    new object[] { conflict.Binding });
+
+                if (!oldBindingPlaced)
+                {
+                    if (!oldBinding.IsNone)
+                    {
+                        if (!conflict.Action.AddBinding(oldBinding.CreateStandardBindingSource()))
+                        {
+                            throw new InvalidOperationException(
+                                $"Could not move the previous binding to action '{conflict.Action.Name}'.");
+                        }
+                        ClearSecondaryIfSamePrimary(conflict.Action, oldBinding);
+                    }
+
+                    oldBindingPlaced = true;
+                }
+            }
+
+            foreach (ConfigEntry<string> conflict in managedConflicts)
+            {
+                conflict.Value = oldBindingPlaced
+                    ? string.Empty
+                    : oldBinding.Serialize();
+                oldBindingPlaced = true;
+            }
+
+            config.Save();
+        }
+        finally
+        {
+            suppressChangeEvents = false;
+        }
+
+        ApplyAll();
+        Changed?.Invoke();
+        if (primaryConflicts.Count > 0)
+        {
+            UIManager.instance?.uiButtonSkins?.RefreshKeyMappings();
+        }
+    }
+
+    private static void FindPrimaryConflicts(
+        BindingSpec binding,
+        ICollection<PrimaryBindingConflict> conflicts)
+    {
+        InputHandler inputHandler = ManagerSingleton<InputHandler>.Instance;
+        if (inputHandler == null)
+        {
+            return;
+        }
+
+        foreach (PlayerAction action in inputHandler.MappableKeyboardActions)
+        {
+            foreach (BindingSource source in action.Bindings)
+            {
+                Type sourceType = source.GetType();
+                if (sourceType != typeof(KeyBindingSource) &&
+                    sourceType != typeof(MouseBindingSource))
+                {
+                    continue;
+                }
+
+                if (BindingSpec.TryFromBinding(source, out BindingSpec primary) &&
+                    primary.SameAs(binding))
+                {
+                    conflicts.Add(new PrimaryBindingConflict(action, source));
+                }
+            }
+        }
+    }
+
+    private void FindManagedConflicts(
+        ConfigEntry<string> target,
+        BindingSpec binding,
+        ICollection<ConfigEntry<string>> conflicts)
+    {
+        foreach (ConfigEntry<string> entry in EnumerateManagedEntries())
+        {
+            if (!ReferenceEquals(entry, target) &&
+                BindingSpec.TryParse(entry.Value, out BindingSpec existing) &&
+                existing.SameAs(binding))
+            {
+                conflicts.Add(entry);
+            }
+        }
+    }
+
+    private void ClearSecondaryIfSamePrimary(PlayerAction action, BindingSpec primary)
+    {
+        InputHandler inputHandler = ManagerSingleton<InputHandler>.Instance;
+        if (inputHandler == null)
+        {
+            return;
+        }
+
+        foreach ((HeroActionButton actionButton, ConfigEntry<string> entry) in secondaryEntries)
+        {
+            if (ReferenceEquals(inputHandler.ActionButtonToPlayerAction(actionButton), action) &&
+                BindingSpec.TryParse(entry.Value, out BindingSpec secondary) &&
+                secondary.SameAs(primary))
+            {
+                entry.Value = string.Empty;
+                return;
+            }
+        }
+    }
+
+    private IEnumerable<ConfigEntry<string>> EnumerateManagedEntries()
+    {
+        foreach (ConfigEntry<string> entry in secondaryEntries.Values)
+        {
+            yield return entry;
+        }
+
+        foreach (ConfigEntry<string> entry in comboEntries.Values)
+        {
+            yield return entry;
+        }
+
+        foreach (ConfigEntry<string> entry in externalEntries.Values)
+        {
+            yield return entry;
         }
     }
 
@@ -465,6 +629,19 @@ internal sealed class BindingStore
 
         ApplyAll();
         Changed?.Invoke();
+    }
+
+    private sealed class PrimaryBindingConflict
+    {
+        internal PrimaryBindingConflict(PlayerAction action, BindingSource binding)
+        {
+            Action = action;
+            Binding = binding;
+        }
+
+        internal PlayerAction Action { get; }
+
+        internal BindingSource Binding { get; }
     }
 
     private sealed class ActiveBinding

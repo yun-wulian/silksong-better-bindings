@@ -11,8 +11,10 @@ replacing `Assembly-CSharp.dll` or editing Unity asset bundles.
 - Select or left-click the additional slot to capture a key.
 - While capturing, the target keycap turns orange and shows the game's localized
   `Press a key` message.
-- Press Escape while capturing to cancel.
-- Press Backspace while capturing, or right-click the slot, to clear it.
+- Press Escape or Backspace while capturing, or right-click the slot, to clear it.
+- Assigning a key that is already used swaps the target slot's previous binding
+  into the conflicting slot, matching the native keyboard remapping behavior.
+  If the target slot was empty, the conflicting slot becomes unbound.
 - Numpad keys use distinct `KP` labels.
 
 Ability unlocks and other in-game action prompts use the same keyboard labels.

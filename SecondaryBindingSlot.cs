@@ -91,7 +91,7 @@ public sealed class SecondaryBindingSlot : Selectable, ISubmitHandler, IPointerC
     {
         if (listening)
         {
-            BindingCapture.Cancel(this);
+            BindingCapture.Clear(this);
         }
         else
         {

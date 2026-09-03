@@ -127,7 +127,7 @@ public sealed class ComboBindingRow : MenuSelectable, ISubmitHandler, IPointerCl
     {
         if (listening)
         {
-            BindingCapture.Cancel(this);
+            BindingCapture.Clear(this);
         }
         else
         {
