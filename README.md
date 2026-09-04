@@ -29,6 +29,11 @@ shortcuts. The initial set includes directional attacks, up/down skill,
 down+dash, and up+heal. Game-specific independent actions are registered by
 their owning mods through the public shortcut API.
 
+Built-in directional shortcuts listen to their own key and dispatch the selected
+native attack, tool, dash, or Spell Control entry directly. They are not added as
+simultaneous bindings on the direction and action `PlayerAction` objects, so a
+physically held direction cannot replace the shortcut's intended direction.
+
 Bindings are stored in BepInEx's generated Better Bindings configuration file
 and are reapplied after the game reloads or remaps its input actions.
 

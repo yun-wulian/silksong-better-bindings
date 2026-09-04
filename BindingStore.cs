@@ -161,10 +161,15 @@ public readonly struct BindingSpec
 
 internal sealed class ComboDefinition
 {
-    internal ComboDefinition(string id, string label, params HeroActionButton[] actions)
+    internal ComboDefinition(
+        string id,
+        string label,
+        BuiltInComboAction directAction,
+        params HeroActionButton[] actions)
     {
         Id = id;
         Label = label;
+        DirectAction = directAction;
         Actions = actions;
     }
 
@@ -172,7 +177,21 @@ internal sealed class ComboDefinition
 
     internal string Label { get; }
 
+    internal BuiltInComboAction DirectAction { get; }
+
     internal IReadOnlyList<HeroActionButton> Actions { get; }
+}
+
+internal enum BuiltInComboAction
+{
+    UpAttack,
+    DownAttack,
+    LeftAttack,
+    RightAttack,
+    UpSkill,
+    DownSkill,
+    DownDash,
+    UpHeal,
 }
 
 internal sealed class BindingStore
@@ -201,14 +220,14 @@ internal sealed class BindingStore
 
     internal static readonly ComboDefinition[] ComboDefinitions =
     {
-        new("UpAttack", "Up + Attack", HeroActionButton.UP, HeroActionButton.ATTACK),
-        new("DownAttack", "Down + Attack", HeroActionButton.DOWN, HeroActionButton.ATTACK),
-        new("LeftAttack", "Left + Attack", HeroActionButton.LEFT, HeroActionButton.ATTACK),
-        new("RightAttack", "Right + Attack", HeroActionButton.RIGHT, HeroActionButton.ATTACK),
-        new("UpSkill", "Up + Skill", HeroActionButton.UP, HeroActionButton.QUICK_CAST),
-        new("DownSkill", "Down + Skill", HeroActionButton.DOWN, HeroActionButton.QUICK_CAST),
-        new("DownDash", "Down + Dash", HeroActionButton.DOWN, HeroActionButton.DASH),
-        new("UpHeal", "Up + Heal", HeroActionButton.UP, HeroActionButton.CAST),
+        new("UpAttack", "Up + Attack", BuiltInComboAction.UpAttack, HeroActionButton.UP, HeroActionButton.ATTACK),
+        new("DownAttack", "Down + Attack", BuiltInComboAction.DownAttack, HeroActionButton.DOWN, HeroActionButton.ATTACK),
+        new("LeftAttack", "Left + Attack", BuiltInComboAction.LeftAttack, HeroActionButton.LEFT, HeroActionButton.ATTACK),
+        new("RightAttack", "Right + Attack", BuiltInComboAction.RightAttack, HeroActionButton.RIGHT, HeroActionButton.ATTACK),
+        new("UpSkill", "Up + Skill", BuiltInComboAction.UpSkill, HeroActionButton.UP, HeroActionButton.QUICK_CAST),
+        new("DownSkill", "Down + Skill", BuiltInComboAction.DownSkill, HeroActionButton.DOWN, HeroActionButton.QUICK_CAST),
+        new("DownDash", "Down + Dash", BuiltInComboAction.DownDash, HeroActionButton.DOWN, HeroActionButton.DASH),
+        new("UpHeal", "Up + Heal", BuiltInComboAction.UpHeal, HeroActionButton.UP, HeroActionButton.CAST),
     };
 
     private static readonly MethodInfo HardRemoveBinding =
@@ -581,19 +600,6 @@ internal sealed class BindingStore
             }
         }
 
-        foreach (ComboDefinition combo in ComboDefinitions)
-        {
-            BindingSpec spec = GetCombo(combo.Id);
-            if (spec.IsNone)
-            {
-                continue;
-            }
-
-            foreach (HeroActionButton actionButton in combo.Actions)
-            {
-                AddManagedBinding(inputHandler.ActionButtonToPlayerAction(actionButton), spec);
-            }
-        }
     }
 
     private void AddManagedBinding(PlayerAction? action, BindingSpec spec)
