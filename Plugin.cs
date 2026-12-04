@@ -2,6 +2,7 @@ using System.Reflection;
 using BepInEx;
 using BepInEx.Logging;
 using HarmonyLib;
+using InControl;
 
 namespace BetterBindings;
 
@@ -41,6 +42,8 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void Update()
     {
+        if (!InputManager.IsSetup) return;
+
         BuiltInComboRuntime.Update();
         ExternalShortcutRuntime.Update();
     }
