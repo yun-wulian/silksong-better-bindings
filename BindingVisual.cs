@@ -150,35 +150,29 @@ internal static class BindingVisual
 
     private static void ApplyOverrides(UIButtonSkins skins, BindingSpec spec, ButtonSkin skin)
     {
-        if (spec.Kind == BindingKind.Key && NumpadLabels.TryGet(spec.Key, out string numpadLabel))
+        string? label = spec.Kind switch
         {
-            skin.sprite = skins.squareKey;
-            skin.symbol = numpadLabel;
-            skin.skinType = ButtonSkinType.SQUARE;
-            return;
-        }
-
-        if (spec.Kind != BindingKind.Mouse)
-        {
-            return;
-        }
-
-        string? label = spec.Mouse switch
-        {
-            Mouse.PositiveScrollWheel => "Wh+",
-            Mouse.NegativeScrollWheel => "Wh-",
-            Mouse.Button4 => "M4",
-            Mouse.Button5 => "M5",
-            Mouse.Button6 => "M6",
-            Mouse.Button7 => "M7",
+            BindingKind.Key when NumpadLabels.TryGet(spec.Key, out string numpadLabel) => numpadLabel,
+            BindingKind.Mouse => spec.Mouse switch
+            {
+                Mouse.PositiveScrollWheel => "Wh+",
+                Mouse.NegativeScrollWheel => "Wh-",
+                Mouse.Button4 => "M4",
+                Mouse.Button5 => "M5",
+                Mouse.Button6 => "M6",
+                Mouse.Button7 => "M7",
+                _ => null,
+            },
             _ => null,
         };
-
-        if (label != null)
+        if (label == null)
         {
-            skin.sprite = skins.squareKey;
-            skin.symbol = label;
-            skin.skinType = ButtonSkinType.SQUARE;
+            return;
         }
+
+        bool wide = label.Length > 2;
+        skin.sprite = wide ? (skins.rectangleKey != null ? skins.rectangleKey : skins.blankKey) : skins.squareKey;
+        skin.symbol = label;
+        skin.skinType = wide ? ButtonSkinType.WIDE : ButtonSkinType.SQUARE;
     }
 }
