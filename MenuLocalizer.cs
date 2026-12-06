@@ -41,6 +41,21 @@ internal static class MenuLocalizer
     internal static string WaitingForInputLabel =>
         Language.Get("KEYBOARD_PRESSKEY", "MainMenu");
 
+    internal static (string label, string on, string off) DirectionalSkillOption => CurrentLanguage switch
+    {
+        SupportedLanguages.ZH => ("已绑方向技能仅用独立键", "开", "关"),
+        SupportedLanguages.ZH_TW => ("已綁方向技能僅用獨立鍵", "開", "關"),
+        SupportedLanguages.FR => ("Compétences assignées : raccourci seul", "Oui", "Non"),
+        SupportedLanguages.DE => ("Belegte Richtungsskills nur per Kürzel", "Ein", "Aus"),
+        SupportedLanguages.ES => ("Habilidades asignadas solo con atajo", "Sí", "No"),
+        SupportedLanguages.KO => ("지정한 방향 기술은 단축키로만", "켜기", "끄기"),
+        SupportedLanguages.JA => ("割り当てた方向技は専用キーのみ", "オン", "オフ"),
+        SupportedLanguages.IT => ("Abilità assegnate solo con scorciatoia", "Sì", "No"),
+        SupportedLanguages.PT => ("Habilidades atribuídas só por atalho", "Sim", "Não"),
+        SupportedLanguages.RU => ("Назначенные приёмы только отдельной клавишей", "Вкл.", "Выкл."),
+        _ => ("Bound directional skills use shortcut only", "On", "Off"),
+    };
+
     internal static string GetAdvancedBindingLabel(ComboDefinition definition)
     {
         List<string> labels = new(definition.Actions.Count);

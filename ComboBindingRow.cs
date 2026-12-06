@@ -4,7 +4,12 @@ using UnityEngine.UI;
 
 namespace BetterBindings;
 
-public sealed class ComboBindingRow : MenuSelectable, ISubmitHandler, IPointerClickHandler, ICancelHandler, IBindingCaptureTarget
+public abstract class AdvancedMenuRow : MenuSelectable
+{
+    internal abstract void Refresh();
+}
+
+public sealed class ComboBindingRow : AdvancedMenuRow, ISubmitHandler, IPointerClickHandler, ICancelHandler, IBindingCaptureTarget
 {
     private UIButtonSkins skins = null!;
 
@@ -125,11 +130,7 @@ public sealed class ComboBindingRow : MenuSelectable, ISubmitHandler, IPointerCl
 
     public new void OnCancel(BaseEventData eventData)
     {
-        if (listening)
-        {
-            BindingCapture.Clear(this);
-        }
-        else
+        if (!BindingCapture.HandleMenuCancel(this))
         {
             base.OnCancel(eventData);
         }
@@ -148,7 +149,7 @@ public sealed class ComboBindingRow : MenuSelectable, ISubmitHandler, IPointerCl
         Refresh();
     }
 
-    internal void Refresh()
+    internal override void Refresh()
     {
         if (!initialized)
         {

@@ -53,7 +53,7 @@ public sealed class BetterBindingsMenuController : MonoBehaviour
 
     private readonly List<SecondaryBindingSlot> secondarySlots = new();
 
-    private readonly List<ComboBindingRow> comboRows = new();
+    private readonly List<AdvancedMenuRow> advancedRows = new();
 
     private readonly Dictionary<MappableKey, SecondaryBindingSlot> slotByRow = new();
 
@@ -128,13 +128,13 @@ public sealed class BetterBindingsMenuController : MonoBehaviour
             row.gameObject.SetActive(true);
         }
 
-        foreach (ComboBindingRow row in comboRows)
+        foreach (AdvancedMenuRow row in advancedRows)
         {
             row.gameObject.SetActive(false);
         }
 
         SetAdvancedButtonLabel(MenuLocalizer.AdvancedButtonLabel);
-        SetFooterNavigation(standardFooterUp);
+        SetFooterNavigation();
         RebuildLayout();
         if (selectFirst && standardRows.Count > 0)
         {
@@ -154,7 +154,7 @@ public sealed class BetterBindingsMenuController : MonoBehaviour
             slot.Refresh();
         }
 
-        foreach (ComboBindingRow row in comboRows)
+        foreach (AdvancedMenuRow row in advancedRows)
         {
             row.Refresh();
         }
@@ -171,22 +171,30 @@ public sealed class BetterBindingsMenuController : MonoBehaviour
         }
 
         BindingCapture.Cancel();
-        foreach (ComboBindingRow row in comboRows)
+        GameObject? selected = EventSystem.current?.currentSelectedGameObject;
+        string? selectedRow = selected != null && selected.GetComponent<AdvancedMenuRow>() != null
+            ? selected.name : null;
+        foreach (AdvancedMenuRow row in advancedRows)
         {
             Object.DestroyImmediate(row.gameObject);
         }
-        comboRows.Clear();
+        advancedRows.Clear();
 
         CreateAdvancedRows();
         ConfigureCombinationNavigation();
-        foreach (ComboBindingRow row in comboRows)
+        foreach (AdvancedMenuRow row in advancedRows)
         {
             row.gameObject.SetActive(advancedView);
         }
 
-        SetFooterNavigation(advancedView ? comboRows[^1] : standardFooterUp);
+        SetFooterNavigation();
         RebuildLayout();
         RefreshBindings();
+        if (advancedView && selectedRow != null)
+        {
+            var next = advancedRows.Find(row => row.name == selectedRow) ?? advancedRows[0];
+            EventSystem.current?.SetSelectedGameObject(next.gameObject);
+        }
     }
 
     private void ToggleAdvancedView()
@@ -204,17 +212,17 @@ public sealed class BetterBindingsMenuController : MonoBehaviour
             row.gameObject.SetActive(false);
         }
 
-        foreach (ComboBindingRow row in comboRows)
+        foreach (AdvancedMenuRow row in advancedRows)
         {
             row.gameObject.SetActive(true);
         }
 
         SetAdvancedButtonLabel(MenuLocalizer.StandardButtonLabel);
-        SetFooterNavigation(comboRows[^1]);
+        SetFooterNavigation();
         RebuildLayout();
-        if (comboRows.Count > 0)
+        if (advancedRows.Count > 0)
         {
-            EventSystem.current?.SetSelectedGameObject(comboRows[0].gameObject);
+            EventSystem.current?.SetSelectedGameObject(advancedRows[0].gameObject);
         }
     }
 
@@ -261,28 +269,34 @@ public sealed class BetterBindingsMenuController : MonoBehaviour
     {
         foreach (ComboDefinition definition in BindingStore.ComboDefinitions)
         {
-            ComboBindingRow row = CreateAdvancedRow(definition.Id, out Text actionLabel, out Image bindingImage, out Text bindingText);
+            ComboBindingRow row = CreateAdvancedRow<ComboBindingRow>(definition.Id, out Text actionLabel, out Image bindingImage, out Text bindingText);
             row.Initialize(skins, definition, actionLabel, bindingImage, bindingText);
-            comboRows.Add(row);
+            advancedRows.Add(row);
+            if (definition.DirectAction == BuiltInComboAction.DownSkill)
+            {
+                var option = CreateAdvancedRow<SkillInputOptionRow>("Directional skill input", out var label, out var image, out var value);
+                option.Initialize(label, image, value);
+                advancedRows.Add(option);
+            }
         }
 
         foreach (ShortcutRegistration registration in BetterBindingsApi.GetRegistrations())
         {
-            ComboBindingRow row = CreateAdvancedRow(
+            ComboBindingRow row = CreateAdvancedRow<ComboBindingRow>(
                 registration.StorageKey,
                 out Text actionLabel,
                 out Image bindingImage,
                 out Text bindingText);
             row.Initialize(skins, registration, actionLabel, bindingImage, bindingText);
-            comboRows.Add(row);
+            advancedRows.Add(row);
         }
     }
 
-    private ComboBindingRow CreateAdvancedRow(
+    private T CreateAdvancedRow<T>(
         string id,
         out Text actionLabel,
         out Image bindingImage,
-        out Text bindingText)
+        out Text bindingText) where T : AdvancedMenuRow
     {
         GameObject clone = Object.Instantiate(rowTemplate, container, false);
         clone.name = $"BetterBindings {id}";
@@ -317,7 +331,7 @@ public sealed class BetterBindingsMenuController : MonoBehaviour
         bindingImage = keymap.GetComponent<Image>();
         bindingText = keymap.GetComponentInChildren<Text>(true);
 
-        ComboBindingRow row = clone.AddComponent<ComboBindingRow>();
+        T row = clone.AddComponent<T>();
         row.cancelAction = cancelAction;
         row.leftCursor = leftCursor;
         row.rightCursor = rightCursor;
@@ -420,31 +434,33 @@ public sealed class BetterBindingsMenuController : MonoBehaviour
 
     private void ConfigureCombinationNavigation()
     {
-        for (int index = 0; index < comboRows.Count; index++)
+        for (int index = 0; index < advancedRows.Count; index++)
         {
-            ComboBindingRow row = comboRows[index];
+            AdvancedMenuRow row = advancedRows[index];
             int column = index % 2;
+            MenuButton footer = column == 0 ? defaultsButton : advancedButton;
             Navigation navigation = new()
             {
                 mode = Navigation.Mode.Explicit,
-                selectOnLeft = column == 1 ? comboRows[index - 1] : row,
-                selectOnRight = column == 0 && index + 1 < comboRows.Count ? comboRows[index + 1] : row,
-                selectOnUp = index >= 2 ? comboRows[index - 2] : advancedButton,
-                selectOnDown = index + 2 < comboRows.Count ? comboRows[index + 2] : defaultsButton,
+                selectOnLeft = column == 1 ? advancedRows[index - 1] : row,
+                selectOnRight = column == 0 && index + 1 < advancedRows.Count ? advancedRows[index + 1] : row,
+                selectOnUp = index >= 2 ? advancedRows[index - 2] : footer,
+                selectOnDown = index + 2 < advancedRows.Count ? advancedRows[index + 2] : footer,
             };
             row.navigation = navigation;
         }
 
     }
 
-    private void SetFooterNavigation(Selectable selectOnUp)
+    private void SetFooterNavigation()
     {
+        bool lastOnLeft = advancedRows.Count % 2 == 1;
         Navigation defaultNavigation = defaultsButton.navigation;
-        defaultNavigation.selectOnUp = selectOnUp;
+        defaultNavigation.selectOnUp = advancedView ? advancedRows[lastOnLeft ? ^1 : ^2] : standardFooterUp;
         defaultsButton.navigation = defaultNavigation;
 
         Navigation advancedNavigation = advancedButton.navigation;
-        advancedNavigation.selectOnUp = selectOnUp;
+        advancedNavigation.selectOnUp = advancedView ? advancedRows[lastOnLeft ? ^2 : ^1] : standardFooterUp;
         advancedButton.navigation = advancedNavigation;
     }
 

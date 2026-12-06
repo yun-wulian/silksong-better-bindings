@@ -89,11 +89,7 @@ public sealed class SecondaryBindingSlot : Selectable, ISubmitHandler, IPointerC
 
     public void OnCancel(BaseEventData eventData)
     {
-        if (listening)
-        {
-            BindingCapture.Clear(this);
-        }
-        else
+        if (!BindingCapture.HandleMenuCancel(this))
         {
             UIManager.instance?.UIGoBack();
         }

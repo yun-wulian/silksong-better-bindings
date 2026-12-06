@@ -27,6 +27,8 @@ internal static class BuiltInComboRuntime
 
     private static DirectionOverride? directionOverride;
 
+    internal static bool IsDispatchingShortcut => directionOverride.HasValue;
+
     internal static void Update()
     {
         if (BindingCapture.IsListening)

@@ -11,7 +11,8 @@ replacing `Assembly-CSharp.dll` or editing Unity asset bundles.
 - Select or left-click the additional slot to capture a key.
 - While capturing, the target keycap turns orange and shows the game's localized
   `Press a key` message.
-- Press Escape or Backspace while capturing, or right-click the slot, to clear it.
+- Press Escape to cancel and keep the current binding. Backspace clears the
+  binding during capture. Right-clicking an additional or advanced binding also clears it.
 - Assigning a key that is already used swaps the target slot's previous binding
   into the conflicting slot, matching the native keyboard remapping behavior.
   If the target slot was empty, the conflicting slot becomes unbound.
@@ -28,6 +29,12 @@ The localized `Advanced` button switches the native keyboard menu to additional
 shortcuts. The initial set includes directional attacks, up/down skill,
 down+dash, and up+heal. Game-specific independent actions are registered by
 their owning mods through the public shortcut API.
+
+Just below the Up + Skill and Down + Skill bindings, **Bound directional skills
+use shortcut only** lets each assigned direction use its own shortcut. With this
+setting on, holding that direction and pressing the regular keyboard or mouse
+skill button uses the neutral skill. An unassigned direction and controller
+skill presses follow the game's usual selection. The option defaults to off.
 
 Built-in directional shortcuts listen to their own key and dispatch the selected
 native attack, tool, dash, or Spell Control entry directly. They are not added as

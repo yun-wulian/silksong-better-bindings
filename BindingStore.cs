@@ -243,12 +243,19 @@ internal sealed class BindingStore
     private readonly List<ActiveBinding> activeBindings = new();
 
     private readonly ConfigFile config;
+    private readonly ConfigEntry<bool> shortcutOnlySkills;
 
     private bool suppressChangeEvents;
 
     internal BindingStore(ConfigFile config)
     {
         this.config = config;
+        shortcutOnlySkills = config.Bind("Keyboard Options", "ShortcutOnlyDirectionalSkills", false,
+            "Use dedicated shortcuts for bound skill directions. A keyboard or mouse skill press uses the neutral slot for those directions.");
+        shortcutOnlySkills.SettingChanged += (_, _) =>
+        {
+            if (!suppressChangeEvents) Changed?.Invoke();
+        };
         foreach (HeroActionButton action in SecondaryActions)
         {
             ConfigEntry<string> entry = config.Bind(
@@ -275,6 +282,25 @@ internal sealed class BindingStore
     }
 
     internal event Action? Changed;
+
+    internal bool ShortcutOnlySkills
+    {
+        get => shortcutOnlySkills.Value;
+        set => shortcutOnlySkills.Value = value;
+    }
+
+    internal AttackToolBinding ResolveSkillSlot(AttackToolBinding requested, BindingSourceType source)
+    {
+        if (!ShortcutOnlySkills || source is not (BindingSourceType.KeyBindingSource or BindingSourceType.MouseBindingSource))
+            return requested;
+
+        return requested switch
+        {
+            AttackToolBinding.Up when !GetCombo("UpSkill").IsNone => AttackToolBinding.Neutral,
+            AttackToolBinding.Down when !GetCombo("DownSkill").IsNone => AttackToolBinding.Neutral,
+            _ => requested,
+        };
+    }
 
     internal BindingSpec GetSecondary(HeroActionButton action)
     {
@@ -558,6 +584,7 @@ internal sealed class BindingStore
         suppressChangeEvents = true;
         try
         {
+            ShortcutOnlySkills = false;
             foreach (ConfigEntry<string> entry in secondaryEntries.Values)
             {
                 entry.Value = string.Empty;

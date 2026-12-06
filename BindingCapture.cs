@@ -1,4 +1,5 @@
 using InControl;
+using UnityEngine;
 
 namespace BetterBindings;
 
@@ -16,6 +17,7 @@ internal static class BindingCapture
     private static PlayerAction? captureAction;
 
     private static BindingListenOptions? previousOptions;
+    private static int cancelFrame = -1;
 
     internal static bool IsListening => target != null;
 
@@ -65,14 +67,21 @@ internal static class BindingCapture
         Finish(null);
     }
 
-    internal static void Clear(IBindingCaptureTarget expectedTarget)
+    internal static bool HandleMenuCancel(IBindingCaptureTarget expectedTarget)
     {
-        if (!ReferenceEquals(target, expectedTarget))
+        if (ReferenceEquals(target, expectedTarget))
         {
-            return;
+            CancelFromInput();
+            return true;
         }
+        // InControl can see Escape before Unity dispatches the same press to the menu.
+        return cancelFrame == Time.frameCount;
+    }
 
-        Finish(BindingSpec.None);
+    private static void CancelFromInput()
+    {
+        cancelFrame = Time.frameCount;
+        Finish(null);
     }
 
     private static bool OnBindingFound(PlayerAction action, BindingSource binding)
@@ -84,7 +93,7 @@ internal static class BindingCapture
 
         if (spec.Kind == BindingKind.Key && spec.Key == Key.Escape)
         {
-            Finish(BindingSpec.None);
+            CancelFromInput();
             return false;
         }
 

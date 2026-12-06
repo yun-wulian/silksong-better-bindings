@@ -11,7 +11,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string PluginGuid = "modcraft.silksong.better-bindings";
     public const string PluginName = "Better Bindings";
-    public const string PluginVersion = "0.7.1";
+    public const string PluginVersion = "0.8.0";
 
     internal static Plugin Instance { get; private set; } = null!;
 
@@ -38,6 +38,11 @@ public sealed class Plugin : BaseUnityPlugin
     {
         InputHandler.OnUpdateHeroActions -= OnHeroActionsUpdated;
         harmony?.UnpatchSelf();
+    }
+
+    private void Start()
+    {
+        DirectionalSkillInput.Install(harmony!);
     }
 
     private void Update()
