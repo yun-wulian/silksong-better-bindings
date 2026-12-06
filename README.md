@@ -36,10 +36,12 @@ setting on, holding that direction and pressing the regular keyboard or mouse
 skill button uses the neutral skill. An unassigned direction and controller
 skill presses follow the game's usual selection. The option defaults to off.
 
-Built-in directional shortcuts listen to their own key and dispatch the selected
-native attack, tool, dash, or Spell Control entry directly. They are not added as
-simultaneous bindings on the direction and action `PlayerAction` objects, so a
-physically held direction cannot replace the shortcut's intended direction.
+Each built-in shortcut has its own InControl action. Native gameplay code reads
+its press, hold and release, applies the normal input buffer and cooldown, and
+dispatches the requested attack direction or tool slot. A charging tool follows
+the button that started it. For the extractor, hold through the charge and
+release to stab, or release early to cancel. Up + Heal enters Spell Control
+and uses its normal upward-bind / quick-craft checks.
 
 Bindings are stored in BepInEx's generated Better Bindings configuration file
 and are reapplied after the game reloads or remaps its input actions.
@@ -73,6 +75,11 @@ registration = BetterBindingsApi.RegisterShortcut(
 The shortcut is added to the Advanced menu, follows the current game language,
 persists its binding, and invokes the callback on the key's pressed edge. Dispose
 the returned `ShortcutRegistration` when the owning plugin is unloaded.
+
+`registration.IsHeld` stays true for the accepted gesture. Subscribe to
+`registration.Ended` for its release (`false`) or cancellation (`true`, e.g.
+after rebinding or losing focus). A modifier combination follows the physical
+key that started it even when the modifier is released first.
 
 The localization source is the game's live `Language.CurrentLanguage()` value.
 API consumers can also use `BetterBindingsApi.CurrentLanguageCode`, call

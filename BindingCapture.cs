@@ -18,8 +18,10 @@ internal static class BindingCapture
 
     private static BindingListenOptions? previousOptions;
     private static int cancelFrame = -1;
+    private static int finishedFrame = -1;
 
     internal static bool IsListening => target != null;
+    internal static bool SuppressShortcuts => IsListening || finishedFrame == Time.frameCount;
 
     internal static void Begin(IBindingCaptureTarget newTarget)
     {
@@ -127,6 +129,7 @@ internal static class BindingCapture
         {
             return;
         }
+        finishedFrame = Time.frameCount;
 
         if (result.HasValue)
         {

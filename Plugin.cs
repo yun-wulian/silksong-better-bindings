@@ -11,7 +11,7 @@ public sealed class Plugin : BaseUnityPlugin
 {
     public const string PluginGuid = "modcraft.silksong.better-bindings";
     public const string PluginName = "Better Bindings";
-    public const string PluginVersion = "0.8.0";
+    public const string PluginVersion = "0.9.0";
 
     internal static Plugin Instance { get; private set; } = null!;
 
@@ -36,6 +36,7 @@ public sealed class Plugin : BaseUnityPlugin
 
     private void OnDestroy()
     {
+        BuiltInComboRuntime.Shutdown();
         InputHandler.OnUpdateHeroActions -= OnHeroActionsUpdated;
         harmony?.UnpatchSelf();
     }
@@ -49,8 +50,23 @@ public sealed class Plugin : BaseUnityPlugin
     {
         if (!InputManager.IsSetup) return;
 
-        BuiltInComboRuntime.Update();
+        BuiltInComboRuntime.Ensure(Bindings);
         ExternalShortcutRuntime.Update();
+    }
+
+    private void OnDisable()
+    {
+        BuiltInComboRuntime.Shutdown();
+        ExternalShortcutRuntime.CancelHolds();
+    }
+
+    private void OnApplicationFocus(bool focused)
+    {
+        if (!focused)
+        {
+            BuiltInComboRuntime.Current?.SuspendInput();
+            ExternalShortcutRuntime.CancelHolds();
+        }
     }
 
     private void OnHeroActionsUpdated(HeroActions _)

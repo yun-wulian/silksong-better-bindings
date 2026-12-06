@@ -12,6 +12,7 @@ public static class BetterBindingsApi
     private static readonly Regex ValidId = new("^[A-Za-z0-9_.-]+$", RegexOptions.CultureInvariant);
 
     private static readonly Dictionary<string, ShortcutRegistration> Registered = new(StringComparer.Ordinal);
+    private static ShortcutRegistration[]? orderedRegistrations;
 
     private static BindingStore? bindingStore;
 
@@ -170,6 +171,7 @@ public static class BetterBindingsApi
             baseShortcut,
             modifiers);
         Registered.Add(storageKey, registration);
+        orderedRegistrations = null;
         bindingStore?.RegisterExternal(registration);
         KeyboardMenuInjector.RebuildActiveAdvancedMenu();
         return registration;
@@ -177,7 +179,7 @@ public static class BetterBindingsApi
 
     internal static IReadOnlyList<ShortcutRegistration> GetRegistrations()
     {
-        return Registered.Values
+        return orderedRegistrations ??= Registered.Values
             .OrderBy(registration => registration.Order)
             .ThenBy(registration => registration.OwnerId, StringComparer.Ordinal)
             .ThenBy(registration => registration.ShortcutId, StringComparer.Ordinal)
@@ -244,6 +246,7 @@ public static class BetterBindingsApi
             ReferenceEquals(current, registration))
         {
             Registered.Remove(registration.StorageKey);
+            orderedRegistrations = null;
             ExternalShortcutRuntime.Remove(registration.StorageKey);
             KeyboardMenuInjector.RebuildActiveAdvancedMenu();
         }
@@ -307,6 +310,41 @@ public sealed class ShortcutRegistration : IDisposable
 
     public string ShortcutId { get; }
 
+    // Ended receives true when the gesture is interrupted (for example by rebinding).
+    public bool IsHeld => heldSource != null;
+    public event Action<bool>? Ended;
+    private ShortcutRegistration? heldSource;
+    private BindingSpec heldBinding;
+    private bool startedInGameplay;
+
+    internal void Press(ShortcutRegistration source, BindingSpec binding, bool gameplay)
+    {
+        if (ReferenceEquals(heldSource, source)) return;
+        if (IsHeld) End(true);
+        if (disposed || source.disposed) return;
+        heldSource = source;
+        heldBinding = binding;
+        startedInGameplay = gameplay;
+        try { OnPressed(); }
+        catch { End(true); throw; }
+    }
+
+    internal void UpdateHold(BindingStore store, bool interrupted, bool gameplay)
+    {
+        if (heldSource == null) return;
+        if (interrupted || heldSource.disposed || (startedInGameplay && !gameplay) ||
+            !heldBinding.SameAs(store.GetExternal(heldSource.StorageKey))) End(true);
+        else if (!heldBinding.IsPressed()) End(false);
+    }
+
+    internal void End(bool cancelled)
+    {
+        if (!IsHeld) return;
+        heldSource = null;
+        try { Ended?.Invoke(cancelled); }
+        catch (Exception error) { Plugin.Log.LogError($"Shortcut end callback '{StorageKey}' failed: {error}"); }
+    }
+
     public void Dispose()
     {
         if (disposed)
@@ -315,6 +353,7 @@ public sealed class ShortcutRegistration : IDisposable
         }
 
         disposed = true;
+        End(true);
         BetterBindingsApi.Unregister(this);
     }
 
@@ -349,7 +388,7 @@ public sealed class ShortcutRegistration : IDisposable
 
 internal static class ExternalShortcutRuntime
 {
-    private static readonly Dictionary<string, bool> WasPressed = new(StringComparer.Ordinal);
+    private static readonly Dictionary<string, (BindingSpec binding, bool pressed)> Previous = new(StringComparer.Ordinal);
 
     private static readonly HashSet<string> PressedThisFrame = new(StringComparer.Ordinal);
 
@@ -359,27 +398,28 @@ internal static class ExternalShortcutRuntime
 
     internal static void Update()
     {
-        if (BindingCapture.IsListening)
-        {
-            return;
-        }
-
         IReadOnlyList<ShortcutRegistration> registrations = BetterBindingsApi.GetRegistrations();
+        var gm = GameManager.UnsafeInstance;
+        bool gameplay = gm && gm.GameState == GameState.PLAYING && !gm.isPaused &&
+            !gm.IsInSceneTransition && gm.playerData?.isInventoryOpen != true;
+        bool interrupted = BindingCapture.SuppressShortcuts || !UnityEngine.Application.isFocused;
         PressedThisFrame.Clear();
         SelectedCombinationByBase.Clear();
         TriggeredCombinations.Clear();
 
         foreach (ShortcutRegistration registration in registrations)
         {
+            registration.UpdateHold(Plugin.Instance.Bindings, interrupted, gameplay);
             BindingSpec binding = Plugin.Instance.Bindings.GetExternal(registration.StorageKey);
             bool isPressed = !binding.IsNone && binding.IsPressed();
-            bool wasPressed = WasPressed.TryGetValue(registration.StorageKey, out bool previous) && previous;
-            WasPressed[registration.StorageKey] = isPressed;
-            if (isPressed && !wasPressed)
+            bool sameBinding = Previous.TryGetValue(registration.StorageKey, out var previous) && previous.binding.SameAs(binding);
+            Previous[registration.StorageKey] = (binding, isPressed);
+            if (isPressed && sameBinding && !previous.pressed)
             {
                 PressedThisFrame.Add(registration.StorageKey);
             }
         }
+        if (interrupted) return;
 
         InputHandler inputHandler = ManagerSingleton<InputHandler>.Instance;
         if (inputHandler != null && inputHandler.inputActions != null)
@@ -421,7 +461,8 @@ internal static class ExternalShortcutRuntime
             {
                 if (registration.CanInvoke == null || registration.CanInvoke())
                 {
-                    registration.OnPressed();
+                    var source = directPress ? registration : registration.BaseShortcut!;
+                    registration.Press(source, Plugin.Instance.Bindings.GetExternal(source.StorageKey), gameplay);
                 }
             }
             catch (Exception exception)
@@ -449,6 +490,12 @@ internal static class ExternalShortcutRuntime
 
     internal static void Remove(string storageKey)
     {
-        WasPressed.Remove(storageKey);
+        Previous.Remove(storageKey);
+    }
+
+    internal static void CancelHolds()
+    {
+        foreach (var registration in BetterBindingsApi.GetRegistrations()) registration.End(true);
+        Previous.Clear();
     }
 }
